@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <Title>WCF Basic Authentication Middleware</Title>
+    <Description>Enterprise Basic Authentication middleware for WCF services supporting Active Directory validation, IIS integration, and East-West service-to-service credential propagation.</Description>
+    <Version>1.0.0</Version>
+    <Authors>Enterprise Architecture Team</Authors>
+    <Company>Enterprise</Company>
+    <Copyright>Copyright © 2026</Copyright>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.ServiceModel" />
+    <Reference Include="System.ServiceModel.Web" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.IdentityModel" />
+    <Reference Include="System.DirectoryServices.AccountManagement" />
+  </ItemGroup>
+
+</Project>
