@@ -4,6 +4,9 @@
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
 [![Target Framework](https://img.shields.io/badge/.NET%20Framework-4.8-blue.svg)]()
 
+> [!NOTE]
+> **For Managers & Decision Makers**: Check out the **[Executive Summary & Non-Technical Guide](EXECUTIVE_SUMMARY.md)** for a business case overview, Active Directory compliance impact, zero-code deployment savings, and our recommended 4-phase enterprise rollout strategy.
+
 Enterprise Basic Authentication middleware for **Windows Communication Foundation (WCF)** services targeting `.NET Framework 4.8`. Designed to secure **400+ enterprise services** across both external (**North-South**) and internal service-to-service (**East-West**) communication.
 
 ---
