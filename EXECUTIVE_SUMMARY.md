@@ -29,7 +29,7 @@ Our legacy services need to communicate seamlessly with modern cloud application
 ### 4. Comprehensive Compliance & Audit Logging
 To meet regulatory and internal security audit requirements, every access attempt must be traceable.
 * **Automated Audit Trail**: The middleware automatically logs every authentication event, including the user's identity, the target service accessed, the client's IP address, and the exact reason for any security rejection.
-* **SIEM / Seq Integration**: Audit logs stream directly into enterprise monitoring platforms (such as Seq, Splunk, or Azure Monitor) for real-time threat detection and alerting.
+* **SIEM & Event Log Integration**: Audit logs stream directly into enterprise monitoring platforms (such as Windows Event Log, Splunk, Azure Monitor, or ELK) for real-time threat detection and alerting.
 
 ---
 
@@ -72,7 +72,7 @@ To ensure zero operational disruption across our 400+ services, we recommend a 4
 
 | Phase | Milestone | Description | Target Timeline |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | **Pilot & Verification** | Deploy the middleware to 5–10 non-critical staging services. Verify Active Directory group mapping and Seq audit log streaming. | Weeks 1–2 |
+| **Phase 1** | **Pilot & Verification** | Deploy the middleware to 5–10 non-critical staging services. Verify Active Directory group mapping and audit log streaming to Event Log / SIEM. | Weeks 1–2 |
 | **Phase 2** | **Internal East-West Enablement** | Enable automated client credential injection across internal service-to-service communication tiers using encrypted vault credentials. | Weeks 3–5 |
 | **Phase 3** | **Production Perimeter Enforcement** | Apply server-level configuration (`machine.config`) to secure all external North-South WCF endpoints. Monitor audit logs for unauthenticated attempts. | Weeks 6–8 |
 | **Phase 4** | **Full Ecosystem Governance** | Disable legacy anonymous access across all 400 services. Enforce mandatory domain group authorization policies enterprise-wide. | Weeks 9–10 |

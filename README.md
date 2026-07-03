@@ -196,23 +196,29 @@ response = requests.get(
 
 ---
 
-## 📊 Auditing & Logging (Seq Integration)
+## 📊 Auditing & Logging (Event Log & SIEM Integration)
 
-All authentication attempts (successes, security failures, malformed headers, and exceptions) are routed through `IBasicAuthLogger`. The default implementation (`TraceSourceBasicAuthLogger`) writes to the `"WCFBasicAuth"` diagnostic trace source.
+All authentication attempts (successes, security failures, malformed headers, and exceptions) are routed through `IBasicAuthLogger`. The default implementation (`TraceSourceBasicAuthLogger`) writes to the `"WCFBasicAuth"` diagnostic trace source using standard .NET infrastructure.
 
-To capture logs in **Seq**, add a trace listener to `web.config`:
+To capture logs in the **Windows Event Log** or a **Trace File**, simply add trace listeners to `web.config` or `machine.config` without installing any third-party logging packages:
 ```xml
 <system.diagnostics>
   <sources>
     <source name="WCFBasicAuth" switchValue="All">
       <listeners>
-        <!-- Add your Seq or Serilog trace listener here -->
-        <add name="SeqListener" type="Serilog.TraceListener.SerilogTraceListener, Serilog.TraceListener" />
+        <!-- Standard Windows Event Log Listener -->
+        <add name="EventLogListener" type="System.Diagnostics.EventLogTraceListener" initializeData="WCFBasicAuth" />
+        
+        <!-- Standard XML Rolling File Listener -->
+        <add name="FileListener" type="System.Diagnostics.XmlWriterTraceListener" initializeData="C:\logs\WCFBasicAuth.svclog" />
       </listeners>
     </source>
   </sources>
 </system.diagnostics>
 ```
+
+> [!TIP]
+> Because the logging interface (`IBasicAuthLogger`) is completely pluggable, you can also inject custom logger implementations for **NLog**, **log4net**, **Serilog**, **Application Insights**, or **Splunk** if desired!
 
 ---
 

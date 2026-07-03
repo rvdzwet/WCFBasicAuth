@@ -6,7 +6,7 @@ namespace WCFBasicAuth.Providers
 {
     /// <summary>
     /// Default implementation of <see cref="IBasicAuthLogger"/> using standard .NET <see cref="TraceSource"/>.
-    /// Trace output can be captured using web.config trace listeners (e.g., event log, file, or Seq/Serilog adapters).
+    /// Trace output can be captured using web.config trace listeners (e.g., Windows Event Log, file, or enterprise SIEM platforms like Splunk / Azure Monitor).
     /// </summary>
     public class TraceSourceBasicAuthLogger : IBasicAuthLogger
     {
