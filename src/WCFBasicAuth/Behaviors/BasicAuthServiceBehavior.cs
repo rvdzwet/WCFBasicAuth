@@ -18,18 +18,20 @@ namespace WCFBasicAuth.Behaviors
     {
         private readonly IBasicAuthValidator _validator;
         private readonly IBasicAuthLogger _logger;
+        private readonly IBasicAuthAuthorizer _authorizer;
         private readonly string _realm;
 
         public BasicAuthServiceBehavior()
-            : this(new ActiveDirectoryBasicAuthValidator(), new TraceSourceBasicAuthLogger(), "EnterpriseWCF")
+            : this(new ActiveDirectoryBasicAuthValidator(), new TraceSourceBasicAuthLogger(), "EnterpriseWCF", new DefaultBasicAuthAuthorizer())
         {
         }
 
-        public BasicAuthServiceBehavior(IBasicAuthValidator validator, IBasicAuthLogger logger, string realm = "EnterpriseWCF")
+        public BasicAuthServiceBehavior(IBasicAuthValidator validator, IBasicAuthLogger logger, string realm = "EnterpriseWCF", IBasicAuthAuthorizer authorizer = null)
         {
             _validator = validator ?? new ActiveDirectoryBasicAuthValidator();
             _logger = logger ?? new TraceSourceBasicAuthLogger();
             _realm = realm ?? "EnterpriseWCF";
+            _authorizer = authorizer ?? new DefaultBasicAuthAuthorizer();
         }
 
         public void AddBindingParameters(ServiceDescription serviceDescription, ServiceHostBase serviceHostBase, Collection<ServiceEndpoint> endpoints, BindingParameterCollection bindingParameters)
@@ -49,7 +51,7 @@ namespace WCFBasicAuth.Behaviors
                             if (!endpointDispatcher.IsSystemEndpoint)
                             {
                                 endpointDispatcher.DispatchRuntime.MessageInspectors.Add(
-                                    new BasicAuthDispatchMessageInspector(_validator, _logger, _realm));
+                                    new BasicAuthDispatchMessageInspector(_validator, _logger, _realm, _authorizer));
                             }
                         }
                     }

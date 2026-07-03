@@ -43,6 +43,39 @@ namespace WCFBasicAuth.Configuration
             set => this["loggerType"] = value;
         }
 
+        [ConfigurationProperty("authorizerType", DefaultValue = "", IsRequired = false)]
+        public string AuthorizerType
+        {
+            get => (string)this["authorizerType"];
+            set => this["authorizerType"] = value;
+        }
+
+        [ConfigurationProperty("allowedRoles", IsDefaultCollection = false)]
+        public AllowedRoleElementCollection AllowedRoles
+        {
+            get => (AllowedRoleElementCollection)this["allowedRoles"];
+        }
+
+        [ConfigurationProperty("allowedUsers", IsDefaultCollection = false)]
+        public AllowedUserElementCollection AllowedUsers
+        {
+            get => (AllowedUserElementCollection)this["allowedUsers"];
+        }
+
+        [ConfigurationProperty("allowedRolesString", DefaultValue = "", IsRequired = false)]
+        public string AllowedRolesString
+        {
+            get => (string)this["allowedRolesString"];
+            set => this["allowedRolesString"] = value;
+        }
+
+        [ConfigurationProperty("allowedUsersString", DefaultValue = "", IsRequired = false)]
+        public string AllowedUsersString
+        {
+            get => (string)this["allowedUsersString"];
+            set => this["allowedUsersString"] = value;
+        }
+
         protected override object CreateBehavior()
         {
             IBasicAuthValidator validator = null;
@@ -87,7 +120,41 @@ namespace WCFBasicAuth.Configuration
                 logger = new TraceSourceBasicAuthLogger();
             }
 
-            return new BasicAuthEndpointBehavior(validator, credProvider, logger, Realm);
+            IBasicAuthAuthorizer authorizer = null;
+            if (!string.IsNullOrWhiteSpace(AuthorizerType))
+            {
+                Type type = Type.GetType(AuthorizerType);
+                if (type != null && typeof(IBasicAuthAuthorizer).IsAssignableFrom(type))
+                {
+                    authorizer = (IBasicAuthAuthorizer)Activator.CreateInstance(type);
+                }
+            }
+            if (authorizer == null)
+            {
+                var usersList = new System.Collections.Generic.List<string>();
+                if (AllowedUsers != null)
+                {
+                    foreach (AllowedUserElement u in AllowedUsers) usersList.Add(u.Value);
+                }
+                if (!string.IsNullOrWhiteSpace(AllowedUsersString))
+                {
+                    usersList.AddRange(AllowedUsersString.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries));
+                }
+
+                var rolesList = new System.Collections.Generic.List<string>();
+                if (AllowedRoles != null)
+                {
+                    foreach (AllowedRoleElement r in AllowedRoles) rolesList.Add(r.Value);
+                }
+                if (!string.IsNullOrWhiteSpace(AllowedRolesString))
+                {
+                    rolesList.AddRange(AllowedRolesString.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries));
+                }
+
+                authorizer = new DefaultBasicAuthAuthorizer(usersList, rolesList);
+            }
+
+            return new BasicAuthEndpointBehavior(validator, credProvider, logger, Realm, authorizer);
         }
     }
 }

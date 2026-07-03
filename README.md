@@ -145,6 +145,54 @@ To ensure maximum security and flexibility across diverse hosting topologies:
 
 ---
 
+## 🛡️ Service-Level Authorization (Access Control across 400+ Services)
+
+To ensure that not every authenticated account or service can call sensitive endpoints, the middleware provides automated service-level authorization via `IBasicAuthAuthorizer`. When configured, any caller who is authenticated but not in the allowed user list or Active Directory domain roles will be rejected with **HTTP 403 Forbidden** (distinguishing authorization rejections from HTTP 401 authentication failures) and trigger a security audit event.
+
+### 1. Nested XML Configuration (`web.config` / `machine.config`)
+Administrators can define verbose, structured collections of allowed domain users and roles on WCF behavior extensions:
+```xml
+<behaviors>
+  <!-- 1. Global Default Behavior in machine.config (applies baseline rules to all endpoints without behaviorConfiguration) -->
+  <endpointBehaviors>
+    <behavior>
+      <basicAuth realm="EnterpriseAD">
+        <allowedRoles>
+          <add value="CORP\Domain Users" />
+        </allowedRoles>
+      </basicAuth>
+    </behavior>
+
+    <!-- 2. Named Service-Specific Behavior (referenced via behaviorConfiguration="FinanceAuth") -->
+    <behavior name="FinanceAuth">
+      <basicAuth realm="EnterpriseAD">
+        <allowedRoles>
+          <add value="CORP\FinanceUsers" />
+          <add value="CORP\OrderAdmins" />
+        </allowedRoles>
+        <allowedUsers>
+          <add value="CORP\svc-billing" />
+        </allowedUsers>
+      </basicAuth>
+    </behavior>
+  </endpointBehaviors>
+</behaviors>
+```
+
+### 2. Declarative Attribute & Programmatic Authorization
+You can also define allowed callers directly on your service implementation class or in code:
+```csharp
+// Attribute-level authorization
+[BasicAuthBehavior(Realm = "EnterpriseAD", AllowedRoles = "CORP\\OrderAdmins, DOMAIN\\Finance", AllowedUsers = "CORP\\svc-billing")]
+public class OrderService : IOrderService { ... }
+
+// Programmatic authorization
+var authorizer = new DefaultBasicAuthAuthorizer("CORP\\svc-billing", "CORP\\OrderAdmins");
+var behavior = new BasicAuthServiceBehavior(validator, logger, "EnterpriseAD", authorizer);
+```
+
+---
+
 ## 🔗 East-West Service-to-Service Calls
 
 When Service A calls Service B, attach our client inspector to the WCF channel factory:

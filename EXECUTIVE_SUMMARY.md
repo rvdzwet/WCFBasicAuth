@@ -17,10 +17,11 @@ The **WCF Basic Authentication Middleware** library is an enterprise-grade secur
 Re-engineering 400 separate applications to implement new authentication protocols would typically cost thousands of engineering hours in coding, QA, and regression testing. 
 * **The Solution**: Our middleware is architected as a pluggable server component. Systems administrators and DevOps teams can enable it once at the server or infrastructure level (`machine.config` or IIS Shared Configuration), instantly securing dozens or hundreds of services across servers with **zero code changes** required from application developers.
 
-### 2. Seamless Active Directory (AD) Integration
-Instead of creating another siloed database of usernames and passwords, the middleware ties directly into our organization’s existing **Windows Active Directory** infrastructure.
+### 2. Seamless Active Directory (AD) & Service-Level Authorization
+Instead of creating another siloed database of usernames and passwords, the middleware ties directly into our organization’s existing **Windows Active Directory** infrastructure while enforcing boundary-level access control.
 * **Centralized Identity & Revocation**: When an employee or service account is disabled in Active Directory by IT/Security, their access to all 400+ services is immediately revoked enterprise-wide.
-* **Role-Based Access Control (RBAC)**: The middleware automatically retrieves the user's Active Directory group memberships, allowing applications to enforce granular permissions (e.g., restricting financial operations to members of the `CORP\FinanceAdmins` group).
+* **Automated Service-Level Authorization**: Not every valid domain account should be allowed to call every service. The middleware implements strict service-level boundary checks. If an authenticated caller is not in the allowed user list or domain group (e.g., `CORP\FinanceAdmins`), the request is immediately blocked with an **HTTP 403 Forbidden** rejection, preventing unauthorized lateral movement across services.
+* **Zero-Code Authorization Rules**: Security rules can be defined globally in `machine.config` as baseline policies or customized per-service using verbose, auditable XML collections (`<allowedRoles>` and `<allowedUsers>`).
 
 ### 3. Universal Cross-Platform Compatibility
 Our legacy services need to communicate seamlessly with modern cloud applications, mobile apps, and non-.NET microservices (built in Python, Java, Node.js, or React).

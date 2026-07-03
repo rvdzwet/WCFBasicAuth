@@ -6,28 +6,30 @@ using System.Threading;
 using System.Web;
 using WCFBasicAuth.Interfaces;
 using WCFBasicAuth.Providers;
+using WCFBasicAuth.Security;
 
 namespace WCFBasicAuth.Modules
 {
     /// <summary>
-    /// An ASP.NET <see cref="IHttpModule"/> that intercepts HTTP Basic Authentication headers
-    /// in the IIS/ASP.NET pipeline before requests reach WCF or MVC controllers.
-    /// Supports native IIS authentication validation check and Active Directory fallback validation.
+    /// ASP.NET HTTP Module that intercepts incoming requests at the IIS pipeline level.
+    /// Supports native IIS authentication validation check, Active Directory fallback validation, and service authorization.
     /// </summary>
     public class BasicAuthHttpModule : IHttpModule
     {
         private static IBasicAuthValidator _validator;
         private static IBasicAuthLogger _logger;
+        private static IBasicAuthAuthorizer _authorizer;
         private static string _realm = "EnterpriseWCF";
 
         /// <summary>
-        /// Programmatically configures the global validator and logger for the HTTP module.
-        /// If not called, defaults to <see cref="ActiveDirectoryBasicAuthValidator"/> and <see cref="TraceSourceBasicAuthLogger"/>.
+        /// Programmatically configures the global validator, logger, and authorizer for the HTTP module.
+        /// If not called, defaults to <see cref="ActiveDirectoryBasicAuthValidator"/>, <see cref="TraceSourceBasicAuthLogger"/>, and <see cref="DefaultBasicAuthAuthorizer"/>.
         /// </summary>
-        public static void Configure(IBasicAuthValidator validator, IBasicAuthLogger logger, string realm = "EnterpriseWCF")
+        public static void Configure(IBasicAuthValidator validator, IBasicAuthLogger logger, string realm = "EnterpriseWCF", IBasicAuthAuthorizer authorizer = null)
         {
             _validator = validator;
             _logger = logger;
+            _authorizer = authorizer;
             if (!string.IsNullOrWhiteSpace(realm)) _realm = realm;
         }
 
@@ -50,6 +52,13 @@ namespace WCFBasicAuth.Modules
             // 1. Check if IIS validated credentials natively
             if (context.User != null && context.User.Identity.IsAuthenticated)
             {
+                if (!GetAuthorizer().Authorize(context.User, endpoint))
+                {
+                    GetLogger().LogFailure(context.User.Identity.Name, endpoint, clientIp, "Access denied: caller not authorized for this endpoint.");
+                    RejectAuthorization(context, "Access denied: caller is not authorized to access this service endpoint.");
+                    return;
+                }
+
                 Thread.CurrentPrincipal = context.User;
                 BasicAuthSecurityContext.Current = new BasicAuthSecurityContext
                 {
@@ -79,6 +88,13 @@ namespace WCFBasicAuth.Modules
                         var validator = GetValidator();
                         if (validator.Validate(username, password, out IPrincipal principal))
                         {
+                            if (!GetAuthorizer().Authorize(principal, endpoint))
+                            {
+                                GetLogger().LogFailure(username, endpoint, clientIp, "Access denied: caller not authorized for this endpoint.");
+                                RejectAuthorization(context, "Access denied: caller is not authorized to access this service endpoint.");
+                                return;
+                            }
+
                             context.User = principal;
                             Thread.CurrentPrincipal = principal;
 
@@ -135,6 +151,14 @@ namespace WCFBasicAuth.Modules
             context.ApplicationInstance.CompleteRequest();
         }
 
+        private void RejectAuthorization(HttpContext context, string reason)
+        {
+            context.Response.StatusCode = 403;
+            context.Response.StatusDescription = "Forbidden";
+            context.Response.Write(reason);
+            context.ApplicationInstance.CompleteRequest();
+        }
+
         private NetworkCredential ParseCredential(string username, string password)
         {
             int slashIdx = username.IndexOf('\\');
@@ -153,6 +177,11 @@ namespace WCFBasicAuth.Modules
         private IBasicAuthLogger GetLogger()
         {
             return _logger ?? (_logger = new TraceSourceBasicAuthLogger());
+        }
+
+        private IBasicAuthAuthorizer GetAuthorizer()
+        {
+            return _authorizer ?? (_authorizer = new DefaultBasicAuthAuthorizer());
         }
 
         public void Dispose()

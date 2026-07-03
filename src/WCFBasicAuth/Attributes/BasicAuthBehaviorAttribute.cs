@@ -34,6 +34,22 @@ namespace WCFBasicAuth.Attributes
         /// </summary>
         public Type LoggerType { get; set; }
 
+        /// <summary>
+        /// Gets or sets the <see cref="Type"/> implementing <see cref="IBasicAuthAuthorizer"/>.
+        /// Defaults to <see cref="DefaultBasicAuthAuthorizer"/> if null.
+        /// </summary>
+        public Type AuthorizerType { get; set; }
+
+        /// <summary>
+        /// Gets or sets a comma-separated list of allowed usernames or service accounts.
+        /// </summary>
+        public string AllowedUsers { get; set; }
+
+        /// <summary>
+        /// Gets or sets a comma-separated list of allowed Active Directory domain roles or groups.
+        /// </summary>
+        public string AllowedRoles { get; set; }
+
         public void AddBindingParameters(ServiceDescription serviceDescription, ServiceHostBase serviceHostBase, Collection<ServiceEndpoint> endpoints, BindingParameterCollection bindingParameters)
         {
         }
@@ -60,7 +76,17 @@ namespace WCFBasicAuth.Attributes
                 logger = new TraceSourceBasicAuthLogger();
             }
 
-            var serviceBehavior = new BasicAuthServiceBehavior(validator, logger, Realm);
+            IBasicAuthAuthorizer authorizer = null;
+            if (AuthorizerType != null && typeof(IBasicAuthAuthorizer).IsAssignableFrom(AuthorizerType))
+            {
+                authorizer = (IBasicAuthAuthorizer)Activator.CreateInstance(AuthorizerType);
+            }
+            else
+            {
+                authorizer = new DefaultBasicAuthAuthorizer(AllowedUsers, AllowedRoles);
+            }
+
+            var serviceBehavior = new BasicAuthServiceBehavior(validator, logger, Realm, authorizer);
             serviceBehavior.ApplyDispatchBehavior(serviceDescription, serviceHostBase);
         }
 

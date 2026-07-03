@@ -17,19 +17,21 @@ namespace WCFBasicAuth.Behaviors
         private readonly IBasicAuthValidator _validator;
         private readonly IBasicAuthCredentialProvider _credentialProvider;
         private readonly IBasicAuthLogger _logger;
+        private readonly IBasicAuthAuthorizer _authorizer;
         private readonly string _realm;
 
         public BasicAuthEndpointBehavior()
-            : this(new ActiveDirectoryBasicAuthValidator(), new ConfigBasicAuthCredentialProvider(), new TraceSourceBasicAuthLogger(), "EnterpriseWCF")
+            : this(new ActiveDirectoryBasicAuthValidator(), new ConfigBasicAuthCredentialProvider(), new TraceSourceBasicAuthLogger(), "EnterpriseWCF", new DefaultBasicAuthAuthorizer())
         {
         }
 
-        public BasicAuthEndpointBehavior(IBasicAuthValidator validator, IBasicAuthCredentialProvider credentialProvider, IBasicAuthLogger logger, string realm = "EnterpriseWCF")
+        public BasicAuthEndpointBehavior(IBasicAuthValidator validator, IBasicAuthCredentialProvider credentialProvider, IBasicAuthLogger logger, string realm = "EnterpriseWCF", IBasicAuthAuthorizer authorizer = null)
         {
             _validator = validator ?? new ActiveDirectoryBasicAuthValidator();
             _credentialProvider = credentialProvider ?? new ConfigBasicAuthCredentialProvider();
             _logger = logger ?? new TraceSourceBasicAuthLogger();
             _realm = realm ?? "EnterpriseWCF";
+            _authorizer = authorizer ?? new DefaultBasicAuthAuthorizer();
         }
 
         public void AddBindingParameters(ServiceEndpoint endpoint, BindingParameterCollection bindingParameters)
@@ -48,7 +50,7 @@ namespace WCFBasicAuth.Behaviors
         {
             if (endpointDispatcher != null && endpointDispatcher.DispatchRuntime != null)
             {
-                endpointDispatcher.DispatchRuntime.MessageInspectors.Add(new BasicAuthDispatchMessageInspector(_validator, _logger, _realm));
+                endpointDispatcher.DispatchRuntime.MessageInspectors.Add(new BasicAuthDispatchMessageInspector(_validator, _logger, _realm, _authorizer));
             }
         }
 

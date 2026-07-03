@@ -11,6 +11,7 @@ using System.Threading;
 using System.Web;
 using System.IdentityModel.Policy;
 using WCFBasicAuth.Interfaces;
+using WCFBasicAuth.Providers;
 using WCFBasicAuth.Security;
 
 namespace WCFBasicAuth.Inspectors
@@ -24,13 +25,15 @@ namespace WCFBasicAuth.Inspectors
     {
         private readonly IBasicAuthValidator _validator;
         private readonly IBasicAuthLogger _logger;
+        private readonly IBasicAuthAuthorizer _authorizer;
         private readonly string _realm;
 
-        public BasicAuthDispatchMessageInspector(IBasicAuthValidator validator, IBasicAuthLogger logger, string realm = "EnterpriseWCF")
+        public BasicAuthDispatchMessageInspector(IBasicAuthValidator validator, IBasicAuthLogger logger, string realm = "EnterpriseWCF", IBasicAuthAuthorizer authorizer = null)
         {
             _validator = validator ?? throw new ArgumentNullException(nameof(validator));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _realm = string.IsNullOrWhiteSpace(realm) ? "EnterpriseWCF" : realm;
+            _authorizer = authorizer ?? new DefaultBasicAuthAuthorizer();
         }
 
         public object AfterReceiveRequest(ref Message request, IClientChannel channel, InstanceContext instanceContext)
@@ -43,6 +46,13 @@ namespace WCFBasicAuth.Inspectors
             {
                 var iisPrincipal = HttpContext.Current.User;
                 string iisUser = iisPrincipal.Identity.Name;
+
+                if (!_authorizer.Authorize(iisPrincipal, endpoint))
+                {
+                    _logger.LogFailure(iisUser, endpoint, clientIp, "Access denied: caller not authorized for this service endpoint.");
+                    RejectAuthorization("Access denied: caller is not authorized to access this service endpoint.");
+                    return 403;
+                }
 
                 // Establish WCF and thread security context from IIS native validation
                 SetPrincipalContext(iisPrincipal, ref request, isIisValidated: true);
@@ -80,6 +90,13 @@ namespace WCFBasicAuth.Inspectors
                             // 3. Validate via IBasicAuthValidator (e.g. Active Directory or AppSettings)
                             if (_validator.Validate(username, password, out IPrincipal principal))
                             {
+                                if (!_authorizer.Authorize(principal, endpoint))
+                                {
+                                    _logger.LogFailure(username, endpoint, clientIp, "Access denied: caller not authorized for this service endpoint.");
+                                    RejectAuthorization("Access denied: caller is not authorized to access this service endpoint.");
+                                    return 403;
+                                }
+
                                 securityContext.Principal = principal;
                                 SetPrincipalContext(principal, ref request, isIisValidated: false);
                                 _logger.LogSuccess(username, endpoint, clientIp);
@@ -133,6 +150,27 @@ namespace WCFBasicAuth.Inspectors
                 httpReplyProp.StatusDescription = "Unauthorized";
                 httpReplyProp.Headers["WWW-Authenticate"] = $"Basic realm=\"{_realm}\"";
             }
+            else if (correlationState is int statusCode && statusCode == 403)
+            {
+                if (reply == null)
+                {
+                    reply = Message.CreateMessage(MessageVersion.None, null);
+                }
+
+                HttpResponseMessageProperty httpReplyProp;
+                if (reply.Properties.TryGetValue(HttpResponseMessageProperty.Name, out var propObj) && propObj is HttpResponseMessageProperty prop)
+                {
+                    httpReplyProp = prop;
+                }
+                else
+                {
+                    httpReplyProp = new HttpResponseMessageProperty();
+                    reply.Properties[HttpResponseMessageProperty.Name] = httpReplyProp;
+                }
+
+                httpReplyProp.StatusCode = HttpStatusCode.Forbidden;
+                httpReplyProp.StatusDescription = "Forbidden";
+            }
         }
 
         private void SetPrincipalContext(IPrincipal principal, ref Message request, bool isIisValidated)
@@ -183,6 +221,29 @@ namespace WCFBasicAuth.Inspectors
             }
 
             throw new UnauthorizedAccessException($"[HTTP 401] {reason} Realm: '{_realm}'");
+        }
+
+        private void RejectAuthorization(string reason)
+        {
+            if (HttpContext.Current != null && HttpContext.Current.Response != null)
+            {
+                try
+                {
+                    HttpContext.Current.Response.StatusCode = 403;
+                    HttpContext.Current.Response.StatusDescription = "Forbidden";
+                    HttpContext.Current.Response.Write(reason);
+                    HttpContext.Current.Response.End();
+                }
+                catch (ThreadAbortException)
+                {
+                    throw;
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            throw new UnauthorizedAccessException($"[HTTP 403] {reason}");
         }
 
         private NetworkCredential ParseCredential(string username, string password)
